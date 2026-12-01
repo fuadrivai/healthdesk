@@ -21,7 +21,7 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
-    <link rel="stylesheet" href="assets/css/app.css?v=1.0.1" />
+    <link rel="stylesheet" href="assets/css/app.css?v=1.0.2" />
 </head>
 
 <body>
@@ -1072,11 +1072,11 @@
 
     <script src="assets/js/app.js"></script>
     <script src="assets/js/jquery.blockUI.js"></script>
-    <script src="assets/js/script.js?v=1.0.1"></script>
-    <script src="assets/js/student.js?v=1.0.1"></script>
-    <script src="assets/js/division.js?v=1.0.1"></script>
-    <script src="assets/js/category.js?v=1.0.1"></script>
-    <script src="assets/js/healthdesk.js?v=1.0.1"></script>
+    <script src="assets/js/script.js?v=1.0.2"></script>
+    <script src="assets/js/student.js?v=1.0.2"></script>
+    <script src="assets/js/division.js?v=1.0.2"></script>
+    <script src="assets/js/category.js?v=1.0.2"></script>
+    <script src="assets/js/healthdesk.js?v=1.0.2"></script>
 
 </body>
 

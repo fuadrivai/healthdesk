@@ -87,7 +87,7 @@ function getLevelOptions(): array
 	return $rows;
 }
 
-function getVisitors(array $filters = []): array
+function getVisitorWhereSql(array $filters): string
 {
 	global $conn;
 
@@ -124,7 +124,14 @@ function getVisitors(array $filters = []): array
 		$where[] = "visitor.`date` <= '{$escapedEndDate}'";
 	}
 
-	$whereSql = count($where) > 0 ? (' WHERE ' . implode(' AND ', $where)) : '';
+	return count($where) > 0 ? (' WHERE ' . implode(' AND ', $where)) : '';
+}
+
+function getVisitors(array $filters = []): array
+{
+	global $conn;
+
+	$whereSql = getVisitorWhereSql($filters);
 
 	$sql = 'SELECT visitor.*, sick_category.name AS category_name FROM visitor LEFT JOIN sick_category ON visitor.sick_category_id = sick_category.id' . $whereSql . ' ORDER BY visitor.id DESC';
 	$result = $conn->query($sql);
@@ -137,6 +144,45 @@ function getVisitors(array $filters = []): array
 	}
 
 	return $rows;
+}
+
+function getPaginatedVisitors(array $filters, int $page, int $limit): ?array
+{
+	global $conn;
+
+	$page = max(1, $page);
+	$limit = max(1, min(100, $limit));
+	$whereSql = getVisitorWhereSql($filters);
+
+	$countResult = $conn->query('SELECT COUNT(*) AS total FROM visitor' . $whereSql);
+	if ($countResult === false) {
+		return null;
+	}
+
+	$countRow = $countResult->fetch_assoc();
+	$total = (int)($countRow['total'] ?? 0);
+	$totalPages = $total > 0 ? (int)ceil($total / $limit) : 0;
+	$page = $totalPages > 0 ? min($page, $totalPages) : 1;
+	$offset = ($page - 1) * $limit;
+
+	$sql = 'SELECT visitor.*, sick_category.name AS category_name FROM visitor LEFT JOIN sick_category ON visitor.sick_category_id = sick_category.id' . $whereSql . ' ORDER BY visitor.id DESC LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset;
+	$result = $conn->query($sql);
+	if ($result === false) {
+		return null;
+	}
+
+	$rows = [];
+	while ($row = $result->fetch_assoc()) {
+		$rows[] = $row;
+	}
+
+	return [
+		'data' => $rows,
+		'count' => $total,
+		'page' => $page,
+		'limit' => $limit,
+		'totalPages' => $totalPages,
+	];
 }
 
 function outputVisitorExcel(array $filters = []): void
@@ -656,17 +702,25 @@ function handleHealthdeskRequest(): void
 	}
 
 	if ($action === 'visitors') {
-		$rows = getVisitors([
+		$page = max(1, (int)($_GET['page'] ?? 1));
+		$limit = max(1, min(100, (int)($_GET['limit'] ?? 10)));
+		$result = getPaginatedVisitors([
 			'search' => trim((string)($_GET['search'] ?? '')),
 			'xendit' => trim((string)($_GET['xendit'] ?? '')),
 			'division' => trim((string)($_GET['division'] ?? '')),
 			'start_date' => trim((string)($_GET['start_date'] ?? '')),
 			'end_date' => trim((string)($_GET['end_date'] ?? '')),
-		]);
+		], $page, $limit);
+		if ($result === null) {
+			sendJsonResponse(['success' => false, 'message' => 'Unable to load visitor data.'], 500);
+		}
 		sendJsonResponse([
 			'success' => true,
-			'data' => $rows,
-			'count' => count($rows),
+			'data' => $result['data'],
+			'count' => $result['count'],
+			'page' => $result['page'],
+			'limit' => $result['limit'],
+			'totalPages' => $result['totalPages'],
 		]);
 	}
 

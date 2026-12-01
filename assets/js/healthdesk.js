@@ -25,6 +25,7 @@ $(document).ready(function () {
 
   var $visitorTableBody = $("#visitorTableBody");
   var $visitorSummary = $("#visitorSummary");
+  var $visitorPagination = $("#visitorPagination");
   var $visitorSearch = $("#visitorSearch");
   var $visitorDivisionFilter = $("#visitorDivisionFilter");
   var $visitorStartDate = $("#visitorStartDate");
@@ -46,6 +47,13 @@ $(document).ready(function () {
   var visitorImagePreviewUrl = "";
   var visitorHasSavedImage = false;
   var openingVisitorForEdit = false;
+  var visitorPaginationState = {
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+    token: 0,
+  };
 
   var studentPickerState = {
     page: 1,
@@ -269,12 +277,12 @@ $(document).ready(function () {
     $visitorSubmitText.text("Save");
   }
 
-  function renderVisitors(rows) {
+  function renderVisitors(rows, page, total) {
     if (!rows.length) {
       $visitorTableBody.html(
         '<tr><td colspan="7" class="text-center py-4 text-muted">No visitor data found.</td></tr>',
       );
-      $visitorSummary.text("Showing 0 entries");
+      $visitorSummary.text("Showing 0 of " + total + " entries");
       return;
     }
 
@@ -304,7 +312,7 @@ $(document).ready(function () {
       html +=
         "<tr>" +
         "<td>" +
-        (index + 1) +
+        ((page - 1) * visitorPaginationState.limit + index + 1) +
         "</td>" +
         "<td><strong>" +
         escapeHtml(row.name || "-") +
@@ -336,17 +344,61 @@ $(document).ready(function () {
     });
 
     $visitorTableBody.html(html);
-    $visitorSummary.text("Showing " + rows.length + " entries");
+    var firstEntry = (page - 1) * visitorPaginationState.limit + 1;
+    var lastEntry = firstEntry + rows.length - 1;
+    $visitorSummary.text(
+      "Showing " + firstEntry + "-" + lastEntry + " of " + total + " entries",
+    );
+  }
+
+  function buildVisitorPagination(currentPage, totalPages) {
+    if (totalPages <= 1) {
+      return "";
+    }
+
+    var html = "";
+    var start = Math.max(1, currentPage - 1);
+    var end = Math.min(totalPages, currentPage + 1);
+
+    html +=
+      '<li class="page-item' +
+      (currentPage === 1 ? " disabled" : "") +
+      '"><a href="#" class="page-link" data-visitor-page="' +
+      Math.max(1, currentPage - 1) +
+      '">Previous</a></li>';
+
+    for (var page = start; page <= end; page += 1) {
+      html +=
+        '<li class="page-item' +
+        (page === currentPage ? " active" : "") +
+        '"><a href="#" class="page-link" data-visitor-page="' +
+        page +
+        '">' +
+        page +
+        "</a></li>";
+    }
+
+    html +=
+      '<li class="page-item' +
+      (currentPage === totalPages ? " disabled" : "") +
+      '"><a href="#" class="page-link" data-visitor-page="' +
+      Math.min(totalPages, currentPage + 1) +
+      '">Next</a></li>';
+
+    return html;
   }
 
   function loadVisitors() {
     var filters = getVisitorFilters();
+    var token = ++visitorPaginationState.token;
 
     ajaxRequest({
       url: "service/healthdesk.php",
       method: "GET",
       data: {
         action: "visitors",
+        page: visitorPaginationState.page,
+        limit: visitorPaginationState.limit,
         search: filters.search,
         division: filters.division,
         start_date: filters.start_date,
@@ -354,17 +406,38 @@ $(document).ready(function () {
       },
     })
       .then(function (response) {
+        if (token !== visitorPaginationState.token) {
+          return;
+        }
         if (!response || !response.success) {
           throw new Error("Unable to load visitor data.");
         }
-        renderVisitors(response.data || []);
+        visitorPaginationState.page = Number(response.page || 1);
+        visitorPaginationState.total = Number(response.count || 0);
+        visitorPaginationState.totalPages = Number(response.totalPages || 0);
+        renderVisitors(
+          response.data || [],
+          visitorPaginationState.page,
+          visitorPaginationState.total,
+        );
+        $visitorPagination.html(
+          buildVisitorPagination(
+            visitorPaginationState.page,
+            visitorPaginationState.totalPages,
+          ),
+        );
       })
       .catch(function (error) {
+        if (token !== visitorPaginationState.token) {
+          return;
+        }
         $visitorTableBody.html(
           '<tr><td colspan="7" class="text-center py-4 text-muted">' +
             escapeHtml(error.message || "Failed to load visitor data.") +
             "</td></tr>",
         );
+        $visitorSummary.text("Showing 0 of 0 entries");
+        $visitorPagination.empty();
       });
   }
 
@@ -581,6 +654,7 @@ $(document).ready(function () {
         }
 
         resetVisitorForm();
+        visitorPaginationState.page = 1;
         loadVisitors();
       })
       .catch(function (error) {
@@ -624,6 +698,15 @@ $(document).ready(function () {
     },
   );
 
+  $(document).on("click", "[data-visitor-page]", function (e) {
+    e.preventDefault();
+    var page = parseInt($(this).attr("data-visitor-page"), 10) || 1;
+    if (page !== visitorPaginationState.page) {
+      visitorPaginationState.page = page;
+      loadVisitors();
+    }
+  });
+
   $(document).on(
     "click",
     '[data-page="list-visitor"], [ata-page="list-visitor"]',
@@ -637,19 +720,23 @@ $(document).ready(function () {
   $visitorSearch.on("input", function () {
     clearTimeout(visitorSearchTimer);
     visitorSearchTimer = setTimeout(function () {
+      visitorPaginationState.page = 1;
       loadVisitors();
     }, 300);
   });
 
   $visitorDivisionFilter.on("change", function () {
+    visitorPaginationState.page = 1;
     loadVisitors();
   });
 
   $visitorStartDate.on("change", function () {
+    visitorPaginationState.page = 1;
     loadVisitors();
   });
 
   $visitorEndDate.on("change", function () {
+    visitorPaginationState.page = 1;
     loadVisitors();
   });
 
