@@ -114,6 +114,27 @@
             transform: translateY(-3px);
         }
 
+        .visitor-image-preview-wrap {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 0.75rem;
+        }
+
+        .visitor-image-preview,
+        .visitor-detail-image {
+            max-width: 100%;
+            max-height: 260px;
+            border-radius: var(--radius-sm);
+            object-fit: contain;
+        }
+
+        .visitor-image-preview {
+            width: 120px;
+            height: 120px;
+            border: 1px solid rgba(79, 142, 247, 0.15);
+        }
+
         .card-modern .card-header {
             background: transparent;
             border-bottom: 1px solid rgba(79, 142, 247, 0.06);

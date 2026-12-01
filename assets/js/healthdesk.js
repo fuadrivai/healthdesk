@@ -17,6 +17,10 @@ $(document).ready(function () {
   var $visitorItemUsed = $("#visitorItemUsed");
   var $visitorNote = $("#visitorNote");
   var $visitorImage = $("#visitorImage");
+  var $visitorRemoveImage = $("#visitorRemoveImage");
+  var $visitorImagePreview = $("#visitorImagePreview");
+  var $visitorImagePreviewImg = $visitorImagePreview.find("img");
+  var $visitorImageName = $("#visitorImageName");
   var $visitorSubmitText = $("#visitorSubmitText");
 
   var $visitorTableBody = $("#visitorTableBody");
@@ -35,6 +39,13 @@ $(document).ready(function () {
   var studentPickerModal = pickerModalElement
     ? new bootstrap.Modal(pickerModalElement)
     : null;
+  var visitorDetailModalElement = document.getElementById("visitorDetailModal");
+  var visitorDetailModal = visitorDetailModalElement
+    ? new bootstrap.Modal(visitorDetailModalElement)
+    : null;
+  var visitorImagePreviewUrl = "";
+  var visitorHasSavedImage = false;
+  var openingVisitorForEdit = false;
 
   var studentPickerState = {
     page: 1,
@@ -71,6 +82,78 @@ $(document).ready(function () {
     var month = String(now.getMonth() + 1).padStart(2, "0");
     var date = String(now.getDate()).padStart(2, "0");
     return year + "-" + month + "-" + date;
+  }
+
+  function clearVisitorImagePreview() {
+    if (visitorImagePreviewUrl) {
+      URL.revokeObjectURL(visitorImagePreviewUrl);
+      visitorImagePreviewUrl = "";
+    }
+    $visitorImagePreview.addClass("d-none");
+    $visitorImagePreviewImg.attr("src", "");
+    $visitorImageName.text("");
+  }
+
+  function showVisitorImagePreview(imagePath, imageName) {
+    clearVisitorImagePreview();
+    if (!imagePath) {
+      return;
+    }
+
+    $visitorImagePreviewImg.attr("src", imagePath);
+    $visitorImageName.text(imageName || "Current image");
+    $visitorImagePreview.removeClass("d-none");
+  }
+
+  function visitorImagePath(image) {
+    var path = String(image || "");
+    return /^assets\/uploads\/visitors\/[A-Za-z0-9._-]+$/.test(path)
+      ? path
+      : "";
+  }
+
+  function renderVisitorDetails(visitor) {
+    var rows = [
+      ["Name", visitor.name],
+      ["Level / Grade", (visitor.level || "-") + " / " + (visitor.grade || "-")],
+      ["Date & Time", (visitor.date || "-") + " " + (visitor.time || "")],
+      ["Category", visitor.category_name],
+      ["Accidental", visitor.accidental],
+      ["Intervention", visitor.intervention],
+      ["Item Used", visitor.item_used],
+      ["Result", visitor.result],
+      ["Note", visitor.note],
+    ];
+    var details = rows
+      .map(function (row) {
+        return (
+          '<div class="col-md-6"><div class="small text-muted">' +
+          escapeHtml(row[0]) +
+          '</div><div class="mb-3 text-break">' +
+          escapeHtml(row[1] || "-") +
+          "</div></div>"
+        );
+      })
+      .join("");
+    var image = visitorImagePath(visitor.image);
+    var attachment = image
+      ? '<div class="mt-2"><img class="visitor-detail-image" src="' +
+        escapeHtml(image) +
+        '" alt="Visitor attachment" /><div class="mt-2"><a href="' +
+        escapeHtml(image) +
+        '" target="_blank" rel="noopener">Open attachment</a></div></div>'
+      : '<div class="text-muted">No attachment</div>';
+
+    $("#visitorDetailBody").html(
+      '<div class="row">' +
+        details +
+        '<div class="col-12"><div class="small text-muted">Image / File</div>' +
+        attachment +
+        "</div></div>",
+    );
+    if (visitorDetailModal) {
+      visitorDetailModal.show();
+    }
   }
 
   function loadCategories(selectedCategoryId) {
@@ -180,6 +263,9 @@ $(document).ready(function () {
     $visitorId.val("");
     $visitorStudentId.val("");
     $visitorDate.val(todayIsoDate());
+    $visitorRemoveImage.val("0");
+    visitorHasSavedImage = false;
+    clearVisitorImagePreview();
     $visitorSubmitText.text("Save");
   }
 
@@ -210,6 +296,8 @@ $(document).ready(function () {
           result: row.result,
           item_used: row.item_used,
           note: row.note,
+          image: row.image,
+          category_name: row.category_name,
         }),
       );
 
@@ -234,7 +322,10 @@ $(document).ready(function () {
         escapeHtml(row.accidental || "-") +
         "</td>" +
         '<td><div class="action-btns d-flex gap-1">' +
-        '<button class="btn btn-view" type="button" data-action="edit-visitor" data-visitor="' +
+        '<button class="btn btn-view" type="button" title="View details" data-action="view-visitor" data-visitor="' +
+        packed +
+        '"><i class="bi bi-eye"></i></button>' +
+        '<button class="btn btn-view" type="button" title="Edit visitor" data-action="edit-visitor" data-visitor="' +
         packed +
         '"><i class="bi bi-pencil"></i></button>' +
         '<button class="btn btn-delete" type="button" data-action="delete-visitor" data-id="' +
@@ -430,6 +521,15 @@ $(document).ready(function () {
     $visitorResult.val(visitor.result || "");
     $visitorItemUsed.val(visitor.item_used || "");
     $visitorNote.val(visitor.note || "");
+    $visitorImage.val("");
+    $visitorRemoveImage.val("0");
+    var image = visitorImagePath(visitor.image);
+    visitorHasSavedImage = image !== "";
+    if (image) {
+      showVisitorImagePreview(image, "Current image");
+    } else {
+      clearVisitorImagePreview();
+    }
     $visitorSubmitText.text("Update");
   }
 
@@ -462,6 +562,7 @@ $(document).ready(function () {
     payload.set("result", fieldValue($visitorResult));
     payload.set("item_used", fieldValue($visitorItemUsed));
     payload.set("note", fieldValue($visitorNote));
+    payload.set("remove_image", fieldValue($visitorRemoveImage));
 
     if (!$visitorImage[0].files.length) {
       payload.delete("image");
@@ -515,6 +616,10 @@ $(document).ready(function () {
     "click",
     '[data-page="input-visitor"], [ata-page="input-visitor"]',
     function () {
+      if (openingVisitorForEdit) {
+        return;
+      }
+      resetVisitorForm();
       loadCategories();
     },
   );
@@ -600,14 +705,54 @@ $(document).ready(function () {
     var encoded = $(this).attr("data-visitor") || "";
     try {
       var data = JSON.parse(decodeURIComponent(encoded));
+      openingVisitorForEdit = true;
+      try {
+        $(".sidebar-menu [data-page='input-visitor']").trigger("click");
+      } finally {
+        openingVisitorForEdit = false;
+      }
       fillVisitorForm(data);
-      $("[data-page='input-visitor'], [ata-page='input-visitor']").trigger(
-        "click",
-      );
       loadCategories(data.sick_category_id);
     } catch (e) {
       alert("Invalid visitor data.");
     }
+  });
+
+  $(document).on("click", '[data-action="view-visitor"]', function () {
+    var encoded = $(this).attr("data-visitor") || "";
+    try {
+      renderVisitorDetails(JSON.parse(decodeURIComponent(encoded)));
+    } catch (e) {
+      alert("Invalid visitor data.");
+    }
+  });
+
+  $visitorImage.on("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) {
+      return;
+    }
+    if (!file.type || file.type.indexOf("image/") !== 0) {
+      this.value = "";
+      alert("Please select an image file.");
+      return;
+    }
+    $visitorRemoveImage.val("0");
+    if (visitorImagePreviewUrl) {
+      URL.revokeObjectURL(visitorImagePreviewUrl);
+    }
+    visitorImagePreviewUrl = URL.createObjectURL(file);
+    $visitorImagePreviewImg.attr("src", visitorImagePreviewUrl);
+    $visitorImageName.text(file.name);
+    $visitorImagePreview.removeClass("d-none");
+  });
+
+  $("#removeVisitorImageBtn").on("click", function () {
+    $visitorImage.val("");
+    clearVisitorImagePreview();
+    $visitorRemoveImage.val(
+      $visitorId.val().trim() !== "" && visitorHasSavedImage ? "1" : "0",
+    );
   });
 
   $(document).on("click", '[data-action="delete-visitor"]', function () {

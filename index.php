@@ -21,7 +21,7 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
-    <link rel="stylesheet" href="assets/css/app.css" />
+    <link rel="stylesheet" href="assets/css/app.css?v=1.0.1" />
 </head>
 
 <body>
@@ -421,6 +421,17 @@
                                         <label class="form-label-modern">Image</label>
                                         <input type="file" class="form-control form-control-modern" id="visitorImage"
                                             name="image" accept="image/*" />
+                                        <input type="hidden" id="visitorRemoveImage" name="remove_image" value="0" />
+                                        <div id="visitorImagePreview" class="visitor-image-preview-wrap d-none">
+                                            <img class="visitor-image-preview" alt="Visitor image preview" />
+                                            <div class="d-flex flex-column align-items-start gap-2">
+                                                <span class="small text-muted" id="visitorImageName"></span>
+                                                <button type="button" class="btn btn-sm btn-modern btn-modern-danger"
+                                                    id="removeVisitorImageBtn">
+                                                    <i class="bi bi-trash me-1"></i>Remove image
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -530,6 +541,19 @@
                     </div>
                 </div>
             </section>
+
+            <div class="modal fade modal-modern" id="visitorDetailModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title fw-600"><i
+                                    class="bi bi-person-vcard text-primary-custom me-2"></i>Visitor Details</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body" id="visitorDetailBody"></div>
+                    </div>
+                </div>
+            </div>
 
             <!-- ==========================================
             REPORT
@@ -1048,11 +1072,11 @@
 
     <script src="assets/js/app.js"></script>
     <script src="assets/js/jquery.blockUI.js"></script>
-    <script src="assets/js/script.js?v=1.0.0"></script>
-    <script src="assets/js/student.js?v=1.0.0"></script>
-    <script src="assets/js/division.js?v=1.0.0"></script>
-    <script src="assets/js/category.js?v=1.0.0"></script>
-    <script src="assets/js/healthdesk.js?v=1.0.0"></script>
+    <script src="assets/js/script.js?v=1.0.1"></script>
+    <script src="assets/js/student.js?v=1.0.1"></script>
+    <script src="assets/js/division.js?v=1.0.1"></script>
+    <script src="assets/js/category.js?v=1.0.1"></script>
+    <script src="assets/js/healthdesk.js?v=1.0.1"></script>
 
 </body>
 

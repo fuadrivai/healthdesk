@@ -739,7 +739,8 @@ function handleHealthdeskRequest(): void
 		if (!$imageUpload['success']) {
 			sendJsonResponse(['success' => false, 'message' => $imageUpload['message'] ?? 'Failed to upload image.'], 422);
 		}
-		$payload['image'] = (string)($imageUpload['path'] ?? ($existingVisitor['image'] ?? ''));
+		$removeImage = (string)($_POST['remove_image'] ?? '0') === '1';
+		$payload['image'] = (string)($imageUpload['path'] ?? ($removeImage ? '' : ($existingVisitor['image'] ?? '')));
 		$error = validateVisitorPayload($payload);
 		if ($id <= 0) {
 			deleteVisitorImageFile($imageUpload['path'] ?? null);
@@ -756,6 +757,8 @@ function handleHealthdeskRequest(): void
 		}
 
 		if (!empty($imageUpload['path']) && !empty($existingVisitor['image']) && $existingVisitor['image'] !== $imageUpload['path']) {
+			deleteVisitorImageFile((string)$existingVisitor['image']);
+		} elseif ($removeImage && !empty($existingVisitor['image'])) {
 			deleteVisitorImageFile((string)$existingVisitor['image']);
 		}
 
