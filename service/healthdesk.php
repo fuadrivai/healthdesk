@@ -456,7 +456,21 @@ function handleVisitorImageUpload(?array $file): array
 
 	$uploadDir = __DIR__ . '/../assets/uploads/visitors';
 	if (!is_dir($uploadDir) && !mkdir($uploadDir, 0777, true) && !is_dir($uploadDir)) {
-		return ['success' => false, 'message' => 'Failed to prepare upload directory.'];
+		error_log('Failed to prepare visitor image upload directory: ' . $uploadDir);
+		return [
+			'success' => false,
+			'status' => 500,
+			'message' => 'Failed to prepare image upload directory. Check server directory permissions.',
+		];
+	}
+
+	if (!is_writable($uploadDir)) {
+		error_log('Visitor image upload directory is not writable by PHP: ' . $uploadDir);
+		return [
+			'success' => false,
+			'status' => 500,
+			'message' => 'Image upload directory is not writable. Check server directory permissions.',
+		];
 	}
 
 	try {
@@ -468,8 +482,13 @@ function handleVisitorImageUpload(?array $file): array
 
 	$fileName = 'visitor_' . date('YmdHis') . '_' . $random . '.' . $extension;
 	$destination = $uploadDir . '/' . $fileName;
-	if (!move_uploaded_file($tmpName, $destination)) {
-		return ['success' => false, 'message' => 'Failed to save uploaded image.'];
+	if (!@move_uploaded_file($tmpName, $destination)) {
+		error_log('Failed to move uploaded visitor image into: ' . $destination);
+		return [
+			'success' => false,
+			'status' => 500,
+			'message' => 'Failed to save uploaded image. Check server directory permissions.',
+		];
 	}
 
 	return ['success' => true, 'path' => 'assets/uploads/visitors/' . $fileName];
@@ -767,7 +786,10 @@ function handleHealthdeskRequest(): void
 		$payload = visitorPayloadFromRequest();
 		$imageUpload = handleVisitorImageUpload($_FILES['image'] ?? null);
 		if (!$imageUpload['success']) {
-			sendJsonResponse(['success' => false, 'message' => $imageUpload['message'] ?? 'Failed to upload image.'], 422);
+			sendJsonResponse(
+				['success' => false, 'message' => $imageUpload['message'] ?? 'Failed to upload image.'],
+				(int)($imageUpload['status'] ?? 422)
+			);
 		}
 		$payload['image'] = (string)($imageUpload['path'] ?? '');
 		$error = validateVisitorPayload($payload);
@@ -791,7 +813,10 @@ function handleHealthdeskRequest(): void
 		$existingVisitor = $id > 0 ? getVisitorById($id) : null;
 		$imageUpload = handleVisitorImageUpload($_FILES['image'] ?? null);
 		if (!$imageUpload['success']) {
-			sendJsonResponse(['success' => false, 'message' => $imageUpload['message'] ?? 'Failed to upload image.'], 422);
+			sendJsonResponse(
+				['success' => false, 'message' => $imageUpload['message'] ?? 'Failed to upload image.'],
+				(int)($imageUpload['status'] ?? 422)
+			);
 		}
 		$removeImage = (string)($_POST['remove_image'] ?? '0') === '1';
 		$payload['image'] = (string)($imageUpload['path'] ?? ($removeImage ? '' : ($existingVisitor['image'] ?? '')));
